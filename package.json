@@ -1,0 +1,27 @@
+{
+  "name": "pcs-studio",
+  "private": true,
+  "version": "3.0.0",
+  "description": "NOCTURNE · Panel CAD Studio — web-based CAD for electrical panel schematics",
+  "packageManager": "pnpm@8.15.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:status": "supabase status",
+    "db:types": "supabase gen types typescript --local > packages/schema/src/database.generated.ts"
+  },
+  "devDependencies": {
+    "oxlint": "^1.95.0",
+    "supabase": "^3.5.0",
+    "turbo": "^2.11.13",
+    "typescript": "~7.0.2"
+  }
+}

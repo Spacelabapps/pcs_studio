@@ -1,0 +1,579 @@
+import {
+  addSticker,
+  autoStickers,
+  buildPanel,
+  composePanel,
+  connectWire,
+  createStickerTemplate,
+  placeModule,
+  removeDevice,
+  removeSticker,
+  removeStickerTemplate,
+  removeWire,
+  restoreAutoWires,
+  shiftDevice,
+  updateSticker,
+  type PanelSimInput,
+  type PanelWire,
+  type StickerTemplate,
+  type WireNet,
+} from '@nocturne/core'
+import { Button, Kpi, KpiRow, Panel, Tag } from '@nocturne/ui'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useProject } from '@/features/project/store'
+import { formatMoney } from '@/shared/lib/format'
+import { ConsumersDrawer } from './ConsumersDrawer'
+import { InspectorSidebar } from './InspectorSidebar'
+import { Oscilloscope } from './Oscilloscope'
+import { PaletteSidebar } from './PaletteSidebar'
+import { PanelViewport, type PanelTool, type PanelViewMode, type WireFilter } from './PanelViewport'
+import { usePanelSim } from './usePanelSim'
+import './panel.css'
+
+interface Toast {
+  id: number
+  text: string
+  tone: 'ok' | 'warn' | 'err' | 'info'
+}
+
+export function Component() {
+  const model = useProject((state) => state.model)
+  const derived = useProject((state) => state.derived)
+  const mutate = useProject((state) => state.mutate)
+
+  const tripped = usePanelSim((state) => state.tripped)
+  const off = usePanelSim((state) => state.off)
+  const voltageV = usePanelSim((state) => state.voltageV)
+  const timerActive = usePanelSim((state) => state.timerActive)
+  const contactorClosed = usePanelSim((state) => state.contactorClosed)
+  const energyKwh = usePanelSim((state) => state.energyKwh)
+  const fault = usePanelSim((state) => state.fault)
+  const faultT = usePanelSim((state) => state.faultT)
+  const simLog = usePanelSim((state) => state.log)
+  const toggleLever = usePanelSim((state) => state.toggleLever)
+  const testRcd = usePanelSim((state) => state.testRcd)
+  const resetTrip = usePanelSim((state) => state.resetTrip)
+  const resetAll = usePanelSim((state) => state.resetAll)
+  const setVoltage = usePanelSim((state) => state.setVoltage)
+  const toggleTimer = usePanelSim((state) => state.toggleTimer)
+  const toggleContactor = usePanelSim((state) => state.toggleContactor)
+  const addEnergy = usePanelSim((state) => state.addEnergy)
+  const pushLog = usePanelSim((state) => state.pushLog)
+
+  const simInput = useMemo<PanelSimInput>(
+    () => ({ tripped, off, voltageV, timerActive, contactorClosed }),
+    [tripped, off, voltageV, timerActive, contactorClosed],
+  )
+  const panel = useMemo(() => buildPanel(model, derived, simInput), [model, derived, simInput])
+
+  const [viewMode, setViewMode] = useState<PanelViewMode>('iso')
+  const [tool, setTool] = useState<PanelTool>('select')
+  const [wireColor, setWireColor] = useState<WireNet>('L1')
+  const [wireSec, setWireSec] = useState(2.5)
+  const [showWires, setShowWires] = useState(true)
+  const [showFlow, setShowFlow] = useState(true)
+  const [showCover, setShowCover] = useState(false)
+  const [wireFilter, setWireFilter] = useState<WireFilter>('all')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
+  const [showScope, setShowScope] = useState(false)
+  const [showConsumers, setShowConsumers] = useState(false)
+
+  const [installingIds, setInstallingIds] = useState<Set<string>>(new Set())
+  const [dismantlingIds, setDismantlingIds] = useState<Set<string>>(new Set())
+  const [dismantlingWireIds, setDismantlingWireIds] = useState<Set<string>>(new Set())
+  const [assemblyStep, setAssemblyStep] = useState<number | null>(null)
+  const [wireAnimProgress, setWireAnimProgress] = useState<number | null>(null)
+  const [sequencing, setSequencing] = useState(false)
+  const timers = useRef<number[]>([])
+
+  const [toasts, setToasts] = useState<Toast[]>([])
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    const id = Date.now() + Math.random()
+    setToasts((prev) => [...prev.slice(-3), { id, text, tone }])
+    window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 2600)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => addEnergy(panel.activeKw, 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [addEnergy, panel.activeKw])
+
+  // Аварийный стенд: таймер развёртки + срабатывание ближайшей защиты
+  useEffect(() => {
+    if (fault === null) return
+    const timer = window.setInterval(() => {
+      const state = usePanelSim.getState()
+      state.advance(200)
+      if (state.faultT < 600 || state.tripped.size > 0) return
+      const target =
+        panel.modules.find((module) => module.circuitId !== null && module.energized) ??
+        panel.modules.find((module) => module.kind === 'rcd' || module.kind === 'rcbo') ??
+        panel.modules[0]
+      if (!target) return
+      state.testRcd(target.id)
+      state.pushLog(`Авария ${fault.toUpperCase()} → отключился ${target.tag}`, 'err')
+      state.pushLog(`${target.tag} отключился по аварии ${fault.toUpperCase()}`, 'warn')
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [fault, panel.modules])
+
+  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), [])
+
+  const selectedModule = selectedId ? (panel.byId.get(selectedId) ?? null) : null
+  const selectedSticker = selectedStickerId ? (panel.stickers.find((sticker) => sticker.id === selectedStickerId) ?? null) : null
+
+  function markInstalling(id: string) {
+    setInstallingIds((prev) => new Set(prev).add(id))
+    window.setTimeout(() => {
+      setInstallingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+    }, 650)
+  }
+
+  function handleSelectModule(id: string | null) {
+    setSelectedId(id)
+    if (id) setSelectedStickerId(null)
+  }
+
+  function handleToggleLever(id: string) {
+    const module = panel.byId.get(id)
+    if (!module) return
+    if (tripped.has(id)) {
+      toast(`${module.tag} в аварии — сначала взведите расцепитель`, 'warn')
+      return
+    }
+    toggleLever(id)
+    pushLog(`${module.tag} ${off.has(id) ? 'включён вручную' : 'отключён вручную'}`, 'info')
+  }
+
+  function handleTestRcd(id: string) {
+    const module = panel.byId.get(id)
+    if (!module) return
+    pushLog(`Нажата кнопка TEST на ${module.tag}…`, 'info')
+    window.setTimeout(() => {
+      testRcd(id)
+      const ms = Math.round(16 + Math.random() * 14)
+      pushLog(`${module.tag} отработал по кнопке TEST за ${ms} мс (норма ≤300 мс)`, 'ok')
+      toast(`${module.tag} · тест пройден (${ms} мс)`, 'ok')
+    }, 280)
+  }
+
+  function handleDismantleModule(id: string) {
+    const module = panel.byId.get(id)
+    if (!module) return
+    setDismantlingIds((prev) => new Set(prev).add(id))
+    window.setTimeout(() => {
+      mutate((draft) => removeDevice(draft, id))
+      setDismantlingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+      setSelectedId(null)
+      pushLog(`Демонтирован аппарат ${module.tag}`, 'warn')
+      toast(`Демонтирован ${module.tag}`, 'info')
+    }, 360)
+  }
+
+  function handleDismantleWire(wire: PanelWire) {
+    setDismantlingWireIds((prev) => new Set(prev).add(wire.id))
+    window.setTimeout(() => {
+      mutate((draft) => removeWire(draft, wire.id, wire.custom))
+      setDismantlingWireIds((prev) => {
+        const next = new Set(prev)
+        next.delete(wire.id)
+        return next
+      })
+      pushLog(`Демонтирован провод: ${wire.label}`, 'warn')
+      toast('Провод снят', 'info')
+    }, 380)
+  }
+
+  function handleConnectWire(fromDev: string, fromPin: string, toDev: string, toPin: string) {
+    const from = panel.byId.get(fromDev)
+    const to = panel.byId.get(toDev)
+    mutate((draft) => {
+      connectWire(draft, {
+        fromDev,
+        fromPin,
+        toDev,
+        toPin,
+        color: wireColor,
+        sectionMm2: wireSec,
+        label: `${from?.tag ?? fromDev} → ${to?.tag ?? toDev} (${wireSec} мм²)`,
+      })
+    })
+    pushLog(`Проложен провод ${wireColor} ${wireSec} мм²: ${from?.tag ?? fromDev} → ${to?.tag ?? toDev}`, 'ok')
+    toast('Провод смонтирован', 'ok')
+  }
+
+  function handleQuickAdd(key: string) {
+    mutate((draft) => {
+      placeModule(draft, key)
+    })
+    toast('Модуль добавлен на рейку', 'ok')
+  }
+
+  function handleDropPalette(key: string, railIdx: number) {
+    mutate((draft) => {
+      placeModule(draft, key, railIdx)
+    })
+    toast('Модуль установлен на выбранную рейку', 'ok')
+  }
+
+  function handleMove(id: string, dir: 'l' | 'r' | 'u' | 'd') {
+    mutate((draft) => shiftDevice(draft, id, dir))
+    markInstalling(id)
+  }
+
+  function handleAddSticker(template: StickerTemplate) {
+    mutate((draft) => addSticker(draft, template))
+    toast(`Наклеен стикер: ${template.title}`, 'ok')
+  }
+
+  function handleStickerDrop(template: StickerTemplate, x: number, y: number) {
+    mutate((draft) => addSticker(draft, template, x, y))
+  }
+
+  function handleUpdateSticker(id: string, patch: Parameters<typeof updateSticker>[2]) {
+    mutate((draft) => updateSticker(draft, id, patch))
+  }
+
+  function handleDeleteSticker(id: string) {
+    mutate((draft) => removeSticker(draft, id))
+    setSelectedStickerId(null)
+    toast('Стикер удалён', 'info')
+  }
+
+  function handleCreateTemplate(input: Omit<StickerTemplate, 'id' | 'custom'>) {
+    let created: StickerTemplate | null = null
+    mutate((draft) => {
+      created = createStickerTemplate(draft, input)
+      if (created) addSticker(draft, created)
+    })
+    toast('Свой стикер добавлен', 'ok')
+  }
+
+  function handleDeleteTemplate(id: string) {
+    mutate((draft) => removeStickerTemplate(draft, id))
+  }
+
+  function handleAutoStickers() {
+    let added = 0
+    mutate((draft) => {
+      added = autoStickers(draft)
+    })
+    toast(added > 0 ? `Добавлено ${added} стикеров по проекту` : 'Все стикеры уже размещены', added > 0 ? 'ok' : 'info')
+  }
+
+  function handleCompose() {
+    mutate((draft) => composePanel(draft))
+    toast('Выполнена авто-компоновка DIN', 'ok')
+  }
+
+  function handleRestoreWires() {
+    mutate((draft) => restoreAutoWires(draft))
+    toast('Снятые провода восстановлены', 'ok')
+  }
+
+
+  function clearSequence() {
+    timers.current.forEach((id) => window.clearTimeout(id))
+    timers.current = []
+    setSequencing(false)
+  }
+
+  function runAssembly() {
+    clearSequence()
+    setSequencing(true)
+    const moduleCount = panel.modules.length
+    const wireCount = panel.wires.length
+    setAssemblyStep(0)
+    setWireAnimProgress(0)
+    toast('Запуск анимации сборки щита…', 'info')
+
+    for (let i = 1; i <= moduleCount; i += 1) {
+      const module = panel.modules[i - 1]
+      timers.current.push(
+        window.setTimeout(() => {
+          setAssemblyStep(i)
+          if (module) markInstalling(module.id)
+        }, i * 140),
+      )
+    }
+
+    const wireStart = (moduleCount + 1) * 140
+    for (let w = 1; w <= wireCount; w += 1) {
+      timers.current.push(window.setTimeout(() => setWireAnimProgress(w), wireStart + w * 55))
+    }
+
+    timers.current.push(
+      window.setTimeout(() => {
+        setAssemblyStep(null)
+        setWireAnimProgress(null)
+        setSequencing(false)
+        pushLog('Сборка щита завершена. Подано вводное напряжение.', 'ok')
+        toast('Щит собран и поставлен под напряжение', 'ok')
+      }, wireStart + (wireCount + 2) * 55),
+    )
+  }
+
+  function runDismantle() {
+    clearSequence()
+    setSequencing(true)
+    const moduleCount = panel.modules.length
+    const wireCount = panel.wires.length
+    setAssemblyStep(moduleCount)
+    setWireAnimProgress(wireCount)
+    pushLog('Отключение питания и старт пошагового демонтажа щита.', 'warn')
+
+    for (let w = wireCount - 1; w >= 0; w -= 1) {
+      const step = wireCount - w
+      timers.current.push(window.setTimeout(() => setWireAnimProgress(w), step * 45))
+    }
+
+    const moduleStart = (wireCount + 2) * 45
+    for (let m = moduleCount - 1; m >= 0; m -= 1) {
+      const step = moduleCount - m
+      timers.current.push(window.setTimeout(() => setAssemblyStep(m), moduleStart + step * 110))
+    }
+
+    timers.current.push(
+      window.setTimeout(() => {
+        setSequencing(false)
+        toast('Щит демонтирован. Нажмите «Сборка» для монтажа.', 'info')
+      }, moduleStart + (moduleCount + 2) * 110),
+    )
+  }
+
+  function handleFault(kind: NonNullable<ReturnType<typeof usePanelSim.getState>['fault']>) {
+    resetAll()
+    usePanelSim.getState().startFault(kind)
+    pushLog(`Подана авария: ${kind.toUpperCase()}`, 'warn')
+  }
+
+  const activeCurrent = panel.modules.find((module) => module.circuitId !== null && module.energized)?.activeLoadA ?? 0
+  const leakMa = fault === 'leak' ? 30 : 0
+
+
+  return (
+    <div className="cad">
+      <KpiRow>
+        <Kpi label="Ток ввода" value={`${panel.inputCurrentA} А`} hint={`автомат ${panel.mainBreakerA} А`} />
+        <Kpi label="Модулей занято" value={`${panel.usedModules} / ${panel.enclosureModules}`} hint={`${panel.railRows} рейки · ${panel.railModules}M`} />
+        <Kpi label="Активная мощность" value={`${panel.activeKw.toFixed(1)} кВт`} hint={`счётчик ${energyKwh.toFixed(1)} кВт·ч`} />
+        <Kpi label="Смета щита" value={formatMoney(panel.grandTotal)} hint={`BOM ${formatMoney(panel.bomTotal)}`} />
+      </KpiRow>
+
+      <div className="cad-top">
+        <div className="meta">
+          <b>{model.params.name}</b>
+          <span>·</span>
+          <span className="mono">{panel.modules.length} аппаратов</span>
+          <span>·</span>
+          <span className="mono">{panel.wires.length} проводов</span>
+          <span>·</span>
+          <span className="mono">{panel.cableTotalM} м кабеля</span>
+        </div>
+        <div className="acts">
+          <div className="cad-seg">
+            <button type="button" className={viewMode === '2d' ? 'on--or' : ''} onClick={() => setViewMode('2d')}>
+              2D план
+            </button>
+            <button type="button" className={viewMode === 'iso' ? 'on--or' : ''} onClick={() => setViewMode('iso')}>
+              Half-3D
+            </button>
+          </div>
+          <button type="button" className={`cad-chip${showWires ? ' on' : ''}`} onClick={() => setShowWires((value) => !value)}>
+            Провода
+          </button>
+          <button type="button" className={`cad-chip${showFlow ? ' on' : ''}`} onClick={() => setShowFlow((value) => !value)}>
+            Ток
+          </button>
+          <button type="button" className={`cad-chip${showCover ? ' on' : ''}`} onClick={() => setShowCover((value) => !value)}>
+            Пластрон
+          </button>
+          <button type="button" className={`cad-chip${showScope ? ' on' : ''}`} onClick={() => setShowScope((value) => !value)}>
+            Осциллограф
+          </button>
+          <button type="button" className={`cad-chip${showConsumers ? ' on' : ''}`} onClick={() => setShowConsumers((value) => !value)}>
+            Потребители
+          </button>
+          <Button variant="ok" size="sm" disabled={sequencing} onClick={runAssembly}>
+            Сборка
+          </Button>
+          <Button variant="danger" size="sm" disabled={sequencing} onClick={runDismantle}>
+            Демонтаж
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleCompose}>
+            Авто-компоновка
+          </Button>
+        </div>
+      </div>
+
+      <div className="cad-top">
+        <div className="meta">
+          <span className="cad-chiprow">
+            <button type="button" className={`cad-chip${wireFilter === 'all' ? ' on' : ''}`} onClick={() => setWireFilter('all')}>
+              Все провода
+            </button>
+            <button type="button" className={`cad-chip${wireFilter === 'power' ? ' on' : ''}`} onClick={() => setWireFilter('power')}>
+              Питание
+            </button>
+            <button type="button" className={`cad-chip${wireFilter === 'out' ? ' on' : ''}`} onClick={() => setWireFilter('out')}>
+              Линии
+            </button>
+            <button type="button" className={`cad-chip${wireFilter === 'bus' ? ' on' : ''}`} onClick={() => setWireFilter('bus')}>
+              Шины
+            </button>
+          </span>
+        </div>
+        <div className="acts">
+          <Button variant="ghost" size="sm" onClick={() => setVoltage(voltageV === 230 ? 268 : 230)}>
+            Напряжение {voltageV} В
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => handleFault('sc')}>
+            Тест КЗ
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => resetAll()}>
+            Сбросить аварии
+          </Button>
+          <Tag tone={panel.busEnergized ? 'ok' : 'warn'}>{panel.busEnergized ? 'шина под напряжением' : 'шина обесточена'}</Tag>
+        </div>
+      </div>
+
+
+      {showConsumers && (
+        <ConsumersDrawer
+          model={model}
+          panel={panel}
+          onClose={() => setShowConsumers(false)}
+          onSelectDevice={(id) => {
+            handleSelectModule(id)
+            setShowConsumers(false)
+          }}
+        />
+      )}
+
+      {showScope && (
+        <Oscilloscope
+          voltageV={voltageV}
+          currentA={activeCurrent}
+          leakMa={leakMa}
+          live={panel.busEnergized}
+          fault={fault}
+          tripped={tripped.size > 0}
+          timeMs={faultT}
+        />
+      )}
+
+      <div className="cad-shell">
+        <PaletteSidebar
+          tool={tool}
+          wireColor={wireColor}
+          wireSec={wireSec}
+          hiddenAutoWires={model.panel.hiddenWires.length}
+          templates={model.panel.templates}
+          onSetTool={setTool}
+          onSetWireColor={setWireColor}
+          onSetWireSec={setWireSec}
+          onRestoreWires={handleRestoreWires}
+          onQuickAdd={handleQuickAdd}
+          onAddSticker={handleAddSticker}
+          onCreateSticker={handleCreateTemplate}
+          onDeleteTemplate={handleDeleteTemplate}
+          onAutoStickers={handleAutoStickers}
+        />
+
+        <PanelViewport
+          panel={panel}
+          viewMode={viewMode}
+          tool={tool}
+          showWires={showWires}
+          showFlow={showFlow}
+          showCover={showCover}
+          wireFilter={wireFilter}
+          selectedId={selectedId}
+          selectedStickerId={selectedStickerId}
+          energyKwh={energyKwh}
+          timerActive={timerActive}
+          contactorClosed={contactorClosed}
+          voltageV={voltageV}
+          installingIds={installingIds}
+          dismantlingIds={dismantlingIds}
+          dismantlingWireIds={dismantlingWireIds}
+          assemblyStep={assemblyStep}
+          wireAnimProgress={wireAnimProgress}
+          onSelectModule={handleSelectModule}
+          onSelectSticker={(id) => {
+            setSelectedStickerId(id)
+            if (id) setSelectedId(null)
+          }}
+          onMoveSticker={(id, x, y) => mutate((draft) => updateSticker(draft, id, { x, y }))}
+          onDropSticker={handleStickerDrop}
+          onDeleteSticker={handleDeleteSticker}
+          onToggleLever={handleToggleLever}
+          onTestRcd={handleTestRcd}
+          onResetTrip={(id) => {
+            resetTrip(id)
+            pushLog(`${panel.byId.get(id)?.tag ?? id} взведён`, 'ok')
+          }}
+          onDropPalette={handleDropPalette}
+          onConnectWire={handleConnectWire}
+          onDismantleWire={handleDismantleWire}
+          onDismantleModule={handleDismantleModule}
+        />
+
+        <InspectorSidebar
+          panel={panel}
+          selected={selectedModule}
+          selectedSticker={selectedSticker}
+          voltageV={voltageV}
+          timerActive={timerActive}
+          contactorClosed={contactorClosed}
+          onToggleLever={handleToggleLever}
+          onTestRcd={handleTestRcd}
+          onResetTrip={(id) => {
+            resetTrip(id)
+            pushLog(`${panel.byId.get(id)?.tag ?? id} взведён`, 'ok')
+          }}
+          onMove={handleMove}
+          onDismantleModule={handleDismantleModule}
+          onDismantleWire={handleDismantleWire}
+          onUpdateSticker={handleUpdateSticker}
+          onDeleteSticker={handleDeleteSticker}
+          onSetVoltage={setVoltage}
+          onToggleTimer={toggleTimer}
+          onToggleContactor={toggleContactor}
+        />
+      </div>
+
+      <Panel title="Журнал стенда" subtitle={`${panel.checks.length} проверок`} actions={<Tag tone={fault ? 'err' : 'ok'}>{fault ? fault : 'норма'}</Tag>}>
+        <div className="stack" style={{ maxHeight: 190, overflow: 'auto' }}>
+          {simLog.map((entry) => (
+            <div key={entry.id} className="row-between">
+              <span className="sm">{entry.text}</span>
+              <Tag tone={entry.tone === 'err' ? 'err' : entry.tone === 'warn' ? 'warn' : entry.tone === 'ok' ? 'ok' : 'default'}>
+                {entry.tone}
+              </Tag>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <div className="cad-toasts">
+        {toasts.map((item) => (
+          <div key={item.id} className={`cad-toast ${item.tone}`}>
+            {item.text}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+

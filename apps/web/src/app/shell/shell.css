@@ -1,0 +1,45 @@
+/* Chrome приложения: шапка, табы, меню — по мотивам ui_template.html */
+.hd { position: sticky; top: 0; z-index: 120; background: rgba(13, 15, 17, 0.94); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.hd .wrap { display: flex; align-items: center; gap: 16px; min-height: 66px; padding-block: 8px; }
+.nav { display: flex; gap: 5px; align-items: center; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-block: 6px; }
+.nav::-webkit-scrollbar { display: none; }
+.nav .tab { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 9px 12px; border: 1px solid transparent; border-radius: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; position: relative; transition: 0.28s var(--e); }
+.nav .tab:hover { background: var(--card2); border-color: var(--line); color: var(--ink); }
+.nav .tab.on { color: #fff; border-color: rgba(255, 107, 44, 0.5); background: linear-gradient(180deg, rgba(255, 107, 44, 0.22), rgba(255, 107, 44, 0.06)); box-shadow: 0 10px 26px -18px rgba(255, 107, 44, 0.9), inset 0 0 0 1px rgba(255, 107, 44, 0.08); }
+.nav .num { font-family: var(--font-display); font-size: 9px; line-height: 1; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+.nav .tab.on .num { color: var(--or2); border-color: rgba(255, 107, 44, 0.45); }
+.hact { display: flex; gap: 9px; align-items: center; flex: none; }
+.ib { width: 34px; height: 34px; flex: none; border: 1px solid var(--line); border-radius: 10px; display: grid; place-items: center; color: var(--ink2); transition: 0.25s var(--e); }
+.ib:hover { border-color: var(--or); color: var(--or); background: var(--card2); }
+.hd-sub { border-top: 1px solid var(--line2); background: rgba(18, 20, 23, 0.7); }
+.hd-sub .wrap { display: flex; align-items: center; gap: 4px; min-height: 42px; padding-block: 4px; overflow-x: auto; scrollbar-width: none; }
+.hd-sub .wrap::-webkit-scrollbar { display: none; }
+.hd-hint { margin-left: auto; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.mi { position: relative; flex: none; }
+.mi > button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink2); transition: 0.22s; white-space: nowrap; }
+.mi > button:hover, .mi.open > button { background: var(--card2); color: var(--or2); }
+.drop { position: absolute; top: calc(100% + 8px); left: 0; min-width: 258px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--sh); padding: 7px; opacity: 0; transform: translateY(-8px); pointer-events: none; transition: 0.24s var(--e); z-index: 140; }
+.mi.open > .drop { opacity: 1; transform: none; pointer-events: auto; }
+.drop button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 8px; font-size: 12.5px; color: var(--ink2); text-align: left; transition: 0.16s; }
+.drop button:hover { background: var(--card2); color: var(--ink); }
+.drop button kbd { margin-left: auto; font-family: var(--font-display); font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+.drop hr { border: 0; border-top: 1px solid var(--line2); margin: 6px 2px; }
+.app-main { padding-bottom: 40px; }
+
+/* Панель проекта */
+.pbar { position: sticky; top: 66px; z-index: 110; background: rgba(13, 15, 17, 0.94); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.pbar .wrap { display: flex; align-items: center; gap: 12px; min-height: 52px; padding-block: 6px; }
+.pbar .nav { padding-block: 0; }
+
+/* Лендинг */
+.hero { padding: 52px 0 26px; }
+.hgrid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.hero .kpis { grid-template-columns: 1fr 1fr; }
+@media (max-width: 980px) { .hgrid { grid-template-columns: 1fr; } }
+
+/* Авторизация */
+.auth { max-width: 430px; margin: 56px auto; }
+
+/* Служебное */
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 10px; }

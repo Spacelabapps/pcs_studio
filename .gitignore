@@ -144,6 +144,16 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+dist-ssr/
+*.local
+.oxlintcache
+
+# Editor / OS files (Vite template defaults)
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.sw?
 
 # Astro generated types
 .astro/

@@ -1,0 +1,22 @@
+{
+  "name": "@nocturne/ui",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/index.css"
+  },
+  "scripts": {
+    "lint": "oxlint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@nocturne/tsconfig": "workspace:*",
+    "@types/react": "^19.3.3"
+  }
+}

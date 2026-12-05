@@ -1,0 +1,67 @@
+/* NOCTURNE Panel CAD Studio — дизайн-токены.
+   Источник палитры: ui_template.html (v3), блок :root.
+   Шрифты подключаются в apps/web/index.html. */
+:root {
+  --bg: #121417; --bg2: #171a1e; --card: #1d2126; --card2: #23282e; --card3: #2a3037;
+  --ink: #edf0f3; --ink2: #b4bcc5; --muted: #7c858f; --line: #2c3238; --line2: #242a30;
+  --or: #ff6b2c; --or2: #ffa05c; --ok: #4fbf8b; --warn: #ffb020; --err: #ff5a46; --info: #6fa8ff; --vio: #b98cff;
+  --glowS: rgba(255, 176, 103, 0.4);
+  --wL1: #8b5a2b; --wL2: #1a1a1a; --wL3: #8a9199; --wN: #3b82f6; --wPE: #9acd32;
+  --r: 18px; --maxw: 1520px; --e: cubic-bezier(0.22, 0.72, 0.2, 1);
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.5), 0 26px 54px -32px rgba(0, 0, 0, 0.9);
+  --u: 26px;
+  --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Space Grotesk', 'Manrope', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; margin: 0; padding: 0; }
+table { border-collapse: collapse; width: 100%; }
+h1, h2, h3, h4, p { margin: 0; }
+
+::selection { background: var(--or); color: #121417; }
+:focus-visible { outline: 2px solid var(--or2); outline-offset: 2px; }
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--or); }
+
+/* ===== layout / typography utilities ===== */
+.wrap { width: min(100% - 40px, var(--maxw)); margin-inline: auto; position: relative; z-index: 2; }
+.pad { padding-block: 26px; }
+.dsp { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.02em; line-height: 1.08; }
+h1.dsp { font-size: clamp(28px, 4vw, 50px); }
+h2.dsp { font-size: clamp(20px, 2.4vw, 30px); }
+.or { color: var(--or); }
+.mono { font-variant-numeric: tabular-nums; }
+.eyeb { display: inline-flex; align-items: center; gap: 10px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.eyeb::before { content: ''; width: 22px; height: 1px; background: var(--or); }
+.lead { color: var(--ink2); font-weight: 300; font-size: 15.5px; max-width: 78ch; }
+.sm { font-size: 12.5px; color: var(--muted); }
+.xs { font-size: 11px; color: var(--muted); }
+.hide { display: none !important; }
+.hazard { height: 10px; border-block: 1px solid var(--line); background: repeating-linear-gradient(-45deg, var(--or) 0 9px, #1a1d21 9px 20px); opacity: 0.45; }
+.bp { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.045; background-image: linear-gradient(var(--ink2) 0 1px, transparent 1px 56px), linear-gradient(90deg, var(--ink2) 0 1px, transparent 1px 56px); background-size: 56px 56px; }
+.amb { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.3; background: radial-gradient(900px 600px at 88% -12%, var(--glowS), transparent 62%), radial-gradient(700px 480px at 2% 104%, var(--glowS), transparent 66%); }

@@ -1,0 +1,114 @@
+/* ===== Щит CAD: 2D / Half-3D редактор (порт VoltGrid в дизайн-систему NOCTURNE) ===== */
+.cad { display: flex; flex-direction: column; gap: 12px; }
+.cad-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.cad-top .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.cad-top .meta b { color: var(--ink); font-weight: 600; font-family: var(--font-display); }
+.cad-top .meta .mono { color: var(--ink2); }
+
+.cad-shell { display: grid; grid-template-columns: 244px minmax(0, 1fr) 312px; gap: 12px; align-items: start; }
+@media (max-width: 1280px) { .cad-shell { grid-template-columns: 220px minmax(0, 1fr); } .cad-insp { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .cad-shell { grid-template-columns: 1fr; } }
+
+.cad-aside { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.cad-sec { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cad-sec b { color: var(--ink2); font-weight: 600; letter-spacing: 0.05em; font-size: 10px; }
+
+.cad-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line2); border-radius: 10px; padding: 3px; }
+.cad-tool { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 6px; border-radius: 7px; font-size: 10.5px; font-weight: 600; color: var(--ink2); transition: 0.2s var(--e); }
+.cad-tool:hover { color: var(--ink); background: var(--card2); }
+.cad-tool.on { background: var(--or); color: #121417; }
+.cad-tool.on--danger { background: var(--err); color: #fff; }
+
+.cad-note { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.cad-block { background: rgba(0, 0, 0, 0.24); border: 1px solid var(--line2); border-radius: 10px; padding: 9px; display: flex; flex-direction: column; gap: 8px; }
+.cad-chiprow { display: flex; flex-wrap: wrap; gap: 4px; }
+.cad-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px; font-size: 10.5px; color: var(--ink2); font-variant-numeric: tabular-nums; transition: 0.2s; }
+.cad-chip:hover { border-color: var(--or); color: var(--or2); }
+.cad-chip.on { border-color: var(--or); background: rgba(255, 107, 44, 0.14); color: var(--or2); }
+.cad-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; display: block; }
+.cad-seg { display: grid; grid-auto-flow: column; gap: 3px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line2); border-radius: 9px; padding: 3px; }
+.cad-seg button { padding: 6px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; transition: 0.2s; }
+.cad-seg button.on { background: var(--card3); color: var(--ink); }
+.cad-seg button.on--or { background: var(--or); color: #121417; }
+
+.cad-list { display: flex; flex-direction: column; gap: 5px; max-height: 320px; overflow: auto; padding-right: 2px; }
+.cad-pal-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 9px; background: rgba(0, 0, 0, 0.22); text-align: left; transition: 0.18s; cursor: grab; }
+.cad-pal-item:hover { border-color: var(--or); background: var(--card2); }
+.cad-pal-item i { width: 3px; align-self: stretch; border-radius: 3px; flex: none; }
+.cad-pal-item span { min-width: 0; flex: 1; }
+.cad-pal-item b { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cad-pal-item em { display: block; font-style: normal; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cad-pal-item svg { color: var(--muted); flex: none; }
+.cad-pal-item:hover svg { color: var(--or); }
+
+
+.cad-stage { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; min-height: 420px; }
+.cad-stage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line2); background: rgba(255, 255, 255, 0.015); font-size: 11px; color: var(--muted); }
+.cad-stage-bar b { color: var(--ink); font-weight: 600; font-size: 11.5px; }
+.cad-stage-bar .hint { color: var(--or2); font-weight: 600; }
+.cad-scroll { flex: 1; overflow: auto; padding: 14px; display: flex; align-items: flex-start; justify-content: center; background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px); background-size: 32px 32px; background-color: #0e1115; }
+.cad-svg { overflow: visible; user-select: none; }
+.cad-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line2); background: rgba(255, 255, 255, 0.015); font-size: 10.5px; color: var(--muted); }
+.cad-legend .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cad-legend .row span { display: inline-flex; align-items: center; gap: 5px; }
+.cad-legend .row i { width: 14px; height: 3px; border-radius: 2px; display: block; }
+
+.cad-insp { display: flex; flex-direction: column; gap: 10px; }
+.cad-insp .panel { border-radius: 12px; }
+.cad-insp .pb { padding: 12px; }
+.cad-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 11.5px; }
+.cad-kv dt { color: var(--muted); font-size: 10.5px; }
+.cad-kv dd { margin: 0; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cad-mv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.cad-mv button { padding: 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink2); display: grid; place-items: center; transition: 0.2s; }
+.cad-mv button:hover { border-color: var(--or); color: var(--or); }
+.cad-acts { display: flex; flex-wrap: wrap; gap: 5px; }
+.cad-acts > * { flex: 1 1 auto; }
+
+.cad-bars { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+.cad-bar-row { display: grid; grid-template-columns: 22px 1fr 60px; align-items: center; gap: 8px; }
+.cad-bar-row b { font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.cad-track { height: 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.cad-track i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s var(--e); }
+
+.cad-wires { display: flex; flex-direction: column; gap: 3px; max-height: 168px; overflow: auto; }
+
+/* Осциллограф */
+.scope { background: linear-gradient(180deg, #1c2127, #171b20); border: 2px solid var(--card3); border-radius: 14px; overflow: hidden; }
+.scope-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); }
+.scope-top b { font-family: var(--font-display); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.scope-top .led { width: 9px; height: 9px; border-radius: 50%; background: var(--card3); border: 1px solid #111418; }
+.scope-top .led.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.scope canvas { display: block; width: 100%; height: 220px; background: #070d0b; }
+.scope-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.scope-controls .cad-seg button { font-size: 10px; }
+
+/* Тост-лента */
+.cad-toasts { position: fixed; right: 18px; bottom: 18px; z-index: 200; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.cad-toast { padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); font-size: 12px; box-shadow: var(--sh); animation: cad-toast-in 0.24s var(--e); }
+.cad-toast.ok { border-color: #2c5344; color: var(--ok); }
+.cad-toast.warn { border-color: #5a4620; color: var(--warn); }
+.cad-toast.err { border-color: #5e2a22; color: var(--err); }
+
+@keyframes cad-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes cad-wire-flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.cad-wire-flow { animation: cad-wire-flow 0.9s linear infinite; }
+@keyframes cad-led-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+.cad-led-blink { animation: cad-led-blink 0.6s steps(2) infinite; }
+.cad-module { transition: opacity 0.2s var(--e); }
+.cad-module--installing { opacity: 0.35; }
+.cad-module--dismantling { opacity: 0.12; }
+
+@media print {
+  .cad-top, .cad-aside, .cad-legend, .cad-toasts, .scope-controls { display: none !important; }
+  .cad-shell { grid-template-columns: 1fr; }
+  .cad-stage { border: 0; box-shadow: none; }
+}
+
+.cad-wire { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 7px; background: rgba(0, 0, 0, 0.22); font-size: 10.5px; color: var(--ink2); }
+.cad-wire span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cad-wire i { width: 12px; height: 3px; border-radius: 2px; flex: none; display: block; }
+.cad-wire button { color: var(--err); font-size: 10px; flex: none; }
+.cad-wire button:hover { text-decoration: underline; }
+
+.cad-sticker-prev { width: 94px; height: 30px; flex: none; }

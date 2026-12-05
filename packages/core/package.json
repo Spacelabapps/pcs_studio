@@ -1,0 +1,29 @@
+{
+  "name": "@nocturne/core",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./model": "./src/model.ts",
+    "./calc": "./src/calc.ts",
+    "./checks": "./src/checks.ts",
+    "./catalog": "./src/catalog.ts",
+    "./sim": "./src/sim.ts",
+    "./wiring": "./src/wiring.ts",
+    "./render": "./src/render.ts",
+    "./panel": "./src/panel.ts",
+    "./panelCatalog": "./src/panelCatalog.ts"
+  },
+  "scripts": {
+    "lint": "oxlint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@nocturne/tsconfig": "workspace:*",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

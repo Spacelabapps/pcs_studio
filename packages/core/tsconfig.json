@@ -1,0 +1,4 @@
+{
+  "extends": "@nocturne/tsconfig/library.json",
+  "include": ["src"]
+}

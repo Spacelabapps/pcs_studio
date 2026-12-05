@@ -1,2 +1,125 @@
-# pcs_studio
-Web-based CAD system for designing electrical panel schematics
+# pcs_studio · NOCTURNE Panel CAD Studio
+
+Web-based CAD system for designing electrical panel schematics.
+
+Монорепо на **pnpm workspaces + Turborepo**: расчётное ядро, схемы данных и дизайн-система вынесены
+в отдельные пакеты, клиент — Vite SPA, бэкенд — Supabase (миграции подключаются отдельным этапом).
+
+## Структура
+
+```
+apps/
+└─ web/                     # Vite + React 19 SPA
+   ├─ src/app/              # роутер, shell (AppShell, ProjectLayout, табы, меню)
+   ├─ src/features/         # object, circuits, panel, simulator, scheme, cables, catalog, report
+   ├─ src/entities/         # типизированные запросы к таблицам Supabase
+   ├─ src/shared/           # lib (supabase, форматтеры), hooks
+   └─ src/workers/          # scheme.worker.ts, pdf.worker.ts
+packages/
+├─ core/                    # @nocturne/core — чистый TS: model, calc, checks, catalog, sim, wiring, render
+├─ schema/                  # @nocturne/schema — zod-схемы + типы БД для supabase-js
+├─ ui/                      # @nocturne/ui — дизайн-токены и компоненты (палитра из ui_template.html)
+└─ tsconfig/                # @nocturne/tsconfig — общие tsconfig-пресеты
+supabase/
+├─ config.jsonc             # конфиг Supabase CLI 3.x
+└─ functions/               # Edge Functions (заготовки: entitlement-check, render-pdf, stripe-webhook, ...)
+.github/workflows/ci.yml
+turbo.json
+pnpm-workspace.yaml
+ui_template.html            # исходный HTML-прототип дизайна
+implement_plan.txt          # архитектурный план
+```
+
+> Миграции SQL — `supabase/migrations/0001…0014`: домен в схеме `core`, каталог в `catalog`,
+> биллинг в `billing`, а `public` — API-слой (updatable views + RPC). Сид — `supabase/seed.sql`.
+> После `supabase migration up` перегенерируйте типы: `pnpm db:types`.
+
+## Быстрый старт
+
+```bash
+pnpm install
+cp apps/web/.env.example apps/web/.env   # вписать VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
+pnpm dev                                 # http://localhost:5173
+```
+
+Без `.env` приложение работает в локальном режиме: маршруты, демо-модель и расчёты ядра доступны,
+Supabase-запросы возвращают пустые наборы.
+
+## Пакеты
+
+| Пакет | Назначение |
+| --- | --- |
+| `@nocturne/core` | Подбор автоматов и кабеля, ΔU, баланс фаз, длины трасс, симулятор защит, SVG-однолинейка. Изоморфный: браузер, воркер, Deno |
+| `@nocturne/schema` | Zod-схемы ввода (проект, помещение, потребитель, группа, аппарат), лимиты тарифов, типы таблиц БД |
+| `@nocturne/ui` | Дизайн-токены (`styles.css`) и компоненты: Button, Panel, Kpi, Tag, Pill, Logo, EmptyState, Hint |
+| `@nocturne/tsconfig` | `base.json`, `library.json`, `react-lib.json`, `react-app.json` |
+
+## Дизайн-система
+
+Палитра, типографика и компонентные классы перенесены из `ui_template.html` (NOCTURNE v3):
+тёмный фон `#121417`, акцент `#FF6B2C`, Space Grotesk + Manrope.
+
+- токены — `packages/ui/src/styles/tokens.css`
+- компоненты и формы — `packages/ui/src/styles/components.css`, `forms.css`, `data.css`
+- стили шапки, табов и меню — `apps/web/src/app/shell/shell.css`
+
+## Скрипты
+
+| Команда | Действие |
+| --- | --- |
+| `pnpm dev` | Vite dev-server с HMR |
+| `pnpm build` | `tsc -b` + сборка `apps/web` |
+| `pnpm lint` | oxlint по всем пакетам |
+| `pnpm typecheck` | tsc по всем пакетам |
+| `pnpm test` | vitest для `@nocturne/core` |
+| `pnpm supabase:start` / `stop` / `status` | локальный стек Supabase |
+| `pnpm db:types` | генерация типов БД после применения миграций |
+
+## Supabase
+
+Схемы (миграции `0001…0011`):
+
+| Схема | Содержимое |
+| --- | --- |
+| `core` | `organizations`, `memberships`, `projects`, `floors`, `rooms`, `consumers`, `circuits`, `project_devices`, `project_revisions`, `test_protocols`, `exports`, `share_links`, `audit_log` |
+| `catalog` | `brands`, `skus`, `sku_equivalents` (глобальные + тенантные артикулы) |
+| `billing` | `subscriptions`, `usage_counters`, `plan_limits` |
+| `public` | API-слой PostgREST: `security_invoker`-представления с теми же именами + RPC |
+
+- Клиент: `apps/web/src/shared/lib/supabase.ts` (типизирован через `Database`).
+- Realtime: `apps/web/src/features/collab/useCollab.ts` (presence).
+- Сохранение: `apps/web/src/features/project/sync.ts` — дебаунс 600 мс и RPC
+  `save_project_snapshot` (оптимистичная ревизия, SQLSTATE `40001` при конфликте).
+- Изоляция тенантов: RLS-политики на каждой таблице через `core.is_member` / `core.has_role`;
+  составные внешние ключи `(project_id, org_id)` не дают утечь дочерним сущностям.
+- Онбординг: триггер `core.bootstrap_organization` создаёт владельца, триал и счётчик периода.
+- Аудит: триггер `core.audit_project_change` пишет `core.audit_log` на insert/update/delete проекта.
+- Edge Functions в `supabase/functions`: `entitlement-check` — каркас квот (лимиты в `billing.plan_limits`),
+  остальные (`render-pdf`, `stripe-webhook`, `catalog-import`, `project-share`) — заглушки 501.
+
+## Редактор щита (перенос VoltGrid в NOCTURNE)
+
+Возможности прототипа VoltGrid (2D/Half-3D щит, стикеры, осциллограф, пошаговый монтаж) перенесены
+в монорепо как часть доменной модели, а не отдельное приложение:
+
+- **`@nocturne/core/panel`** — расчёт щита: `buildPanel` (модули, провода, energization, BOM,
+  кабельный журнал, проверки), `composePanelDevices` (авто-компоновка из групп),
+  мутации `placeModule` / `shiftDevice` / `removeDevice` / `addSticker` / `connectWire` / `removeWire`.
+- **`@nocturne/core/panelCatalog`** — палитра DIN, цвета жил, шаблоны стикеров, цены кабеля.
+- **`@nocturne/core/sim`** — `scopeFrame` для осциллографа (чистая функция без DOM).
+- **UI** — `apps/web/src/features/panel`: `PanelViewport` (2D / Half-3D изометрия с анимацией
+  сборки, демонтажа и тока), `PaletteSidebar`, `InspectorSidebar`, `Oscilloscope`,
+  `ConsumersDrawer`; стили — `features/panel/panel.css` на токенах `@nocturne/ui`.
+
+Персистентность: паспорт объекта → `projects.params`, компоновка/стикеры/провода/аппараты →
+`projects.layout` (jsonb). Автосохранение — дебаунс 600 мс (`features/project/sync.ts`),
+схема и RLS — `supabase/migrations/0001…0011`, оптимистические ревизии — RPC
+`save_project_snapshot` (история в `core.project_revisions`).
+
+## Дальше по плану
+
+1. pgTAP-тесты изоляции тенантов в CI и генерация типов (`pnpm db:types`).
+2. PDF через Edge Function `render-pdf` + очередь `core.exports`.
+3. Биллинг Stripe: webhook → `billing.subscriptions`, квоты из `billing.plan_limits`.
+4. Публичные ссылки `core.share_links` и наблюдаемость.
+

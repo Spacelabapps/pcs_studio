@@ -1,0 +1,16 @@
+{
+  "extends": "@nocturne/tsconfig/react-app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@nocturne/core": ["../../packages/core/src/index.ts"],
+      "@nocturne/core/*": ["../../packages/core/src/*"],
+      "@nocturne/schema": ["../../packages/schema/src/index.ts"],
+      "@nocturne/schema/*": ["../../packages/schema/src/*"],
+      "@nocturne/ui": ["../../packages/ui/src/index.ts"],
+      "@nocturne/ui/*": ["../../packages/ui/src/*"]
+    }
+  },
+  "include": ["src"]
+}
